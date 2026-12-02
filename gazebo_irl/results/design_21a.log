@@ -1,0 +1,23 @@
+identification from 4 flights
+  x-block rows ['ex', 'evx', 'theta', 'q']  one-step RMS [0.     0.0001 0.0001 0.0052]
+  y-block rows ['ey', 'evy', 'phi', 'p']  one-step RMS [0.     0.0001 0.0001 0.0052]
+  z-block rows ['ez', 'evz']  one-step RMS [0.     0.0006]
+UNSTRUCTURED rows ['ez', 'evz'] from 93388 samples
+thrust sum on evz +0.14455   evx <- theta +0.10210
+open-loop spectral radius 1.0310
+
+fixed constraint levels (same for every task, MATLAB style): c1 = 0.0244988  c2 = 0.198304   dwell 1.5 s
+task 1: target lambda (0.0, 0.0)  -> flight --rw-z 0.0210 --rw-vz 0.0210 --rw-dwell 1.5   start std ez 0.0348 evz 0.0275 corr +0.04
+   forward solve lambda = (0.000, 0.000)  J/c = (0.315, 0.400)  |eig|max 0.9892
+   thrust row [ez, evz, evz1, dT1, dT2]: [ 0.6377  1.6073 -0.9543  0.2065  0.1036]
+task 2: target lambda (3.0, 15.0)  -> flight --rw-z 0.0499 --rw-vz 0.0324 --rw-dwell 1.5   start std ez 0.0704 evz 0.0440 corr +0.07
+   forward solve lambda = (3.000, 15.000)  J/c = (1.000, 1.000)  |eig|max 0.9931
+   thrust row [ez, evz, evz1, dT1, dT2]: [ 0.5977  2.1424 -1.26    0.2705  0.1368]
+task 3: target lambda (30.0, 3.0)  -> flight --rw-z 0.0060 --rw-vz 0.0436 --rw-dwell 1.5   start std ez 0.0506 evz 0.0561 corr -0.03
+   forward solve lambda = (30.000, 3.000)  J/c = (1.000, 1.000)  |eig|max 0.9905
+   thrust row [ez, evz, evz1, dT1, dT2]: [ 0.4763  1.3653 -0.8147  0.1771  0.0885]
+task 4: target lambda (15.0, 10.0)  -> flight --rw-z 0.0382 --rw-vz 0.0372 --rw-dwell 1.5   start std ez 0.0635 evz 0.0490 corr +0.03
+   forward solve lambda = (15.000, 10.000)  J/c = (1.000, 1.000)  |eig|max 0.9923
+   thrust row [ez, evz, evz1, dT1, dT2]: [ 0.5307  1.76   -1.0423  0.2251  0.1132]
+
+wrote cdc_final/gains/gains21a/K21_21a_task1..4.csv and truth_21a.json
