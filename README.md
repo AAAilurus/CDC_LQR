@@ -50,3 +50,33 @@ Full 6x6 Q0 and all per-task gains: `results/inverse_21c_x2.log`.
 
 ## Docker image
 `docker pull ghcr.io/aaailurus/cdc_lqr-gazebo:2026-12-02` (the full simulation container, committed 2 Dec 2026). Run it the same way as the original `bitcraze_ros2_gazebo` container; this repo's files are inside it under `/root/crazyflie-irl-gazebo`.
+
+## Batch flights (December 2026): more flights per task
+This replaces the two-flight result above. Recovered lambda was low. A numerical simulation with a known plant showed this is a finite-data bias of the inverse that shrinks with more data (about 10 flights per task gets lambda within ~10%). So each task is flown again with new seeds. The inverse is unchanged: data only, `--state lag21 --q0-phys --kkt --max-iter 60000`.
+
+| Script | What it does |
+|---|---|
+| `batch/fly21.sh TASK ROUND` | One 240 s flight, seed = 10*ROUND + TASK (for both the reference random walk and eta). Same settings as the command above. Refuses to overwrite a file. Then runs `why_r3.py` and the QC line for that flight. |
+| `batch/why_r3.py` | Per-flight check: motor saturation, max roll/pitch, max abs(ez), one-step theta / vz error in 20 s windows. |
+| `batch/qc_select.py` | QC rule, fixed before looking at lambda. Each flight's own one-step model is fit from its data. The flight is rejected if any of the vx, vz, theta, q residual RMS is more than 2.5x the median of the 17 reference flights (tasks 1-3 rounds 1-4, task 4 rounds 1-5). The last line printed is the `--tasks` string of the passing flights. |
+| `batch/inv21.sh` | Runs QC, then the inverse on all passing flights. Log: `results/inverse_21c_qc_nN.log`. |
+
+- Every flight is kept in `data/data21c`. Rejected ones are marked FAIL in `results/qc_21c.txt`: task4_r3, task4_r5, task3_r6. Each had a temporary simulation slowdown, where the theta one-step error jumps 5-8x for 20-60 s while the timestamps stay normal.
+- The scripts use the container paths (IRL root `/root/usc_lqr_gazebo_test/IRL`). The files here are the same files.
+- `inverse/matlab_inverse.py` and `flight/lqr_position_controller.py` also contain an optional `--state lag31` path. It is not used in any result here, and the lag21 path is unchanged.
+
+Result after round 5 (good flights per task 5 / 5 / 5 / 4, log `results/inverse_21c_qc_n21.log`):
+
+| | ex | ey | ez | evx | evy | evz |
+|---|---|---|---|---|---|---|
+| True Q0 | 8 | 8 | 12 | 1.2 | 1.2 | 10 |
+| Recovered | 7.437 | 7.379 | 10.589 | 0.955 | 0.933 | 9.704 |
+
+| Task | lambda true | lambda recovered | K error (roll / pitch / thrust / whole) |
+|---|---|---|---|
+| 1 | (0, 0) | (0, 0) | 8.5 / 7.1 / 3.1 / 5.6 % |
+| 2 | (3, 15) | (2.760, 13.114) | 6.4 / 7.7 / 2.4 / 4.6 % |
+| 3 | (30, 3) | (17.694, 0) | 15.2 / 5.5 / 3.4 / 9.3 % |
+| 4 | (15, 10) | (8.670, 7.290) | 12.3 / 5.0 / 1.1 / 6.2 % |
+
+More rounds are in progress (target: about 10 good flights per task).
