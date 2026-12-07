@@ -13,7 +13,7 @@ from scipy.linalg import solve_discrete_lyapunov as dlyap
 ap = argparse.ArgumentParser()
 ap.add_argument("--tasks", required=True)
 ap.add_argument("--r0", default="10,10,30")
-ap.add_argument("--state", default="e6", choices=["e6", "e9", "lag19", "lag21"])
+ap.add_argument("--state", default="e6", choices=["e6", "e9", "lag19", "lag21", "lag31"])
 ap.add_argument("--truth", default="")
 ap.add_argument("--q0-diag", action="store_true", help="learn only diag of the physical 6x6 Q0 (off-diagonals and augmented block fixed to 0)")
 ap.add_argument("--lat-model", action="store_true", help="12x12 only: lateral rows (ex, ey, evx, evy) of [A B] from the design model in --truth (hover physics); vertical rows from data")
@@ -31,6 +31,11 @@ def state_matrix(d):
     if a.state == "e9":   # vertical (thrust) lag only: [e(6), evz(k-1), dT(k-1), dT(k-2)]
         Z = np.zeros((9, T)); Z[:6] = E; Z[6, 1:] = E[5, :-1]; dTc = d["delta_T"]; Z[7, 1:] = dTc[:-1]; Z[8, 2:] = dTc[:-2]; return Z
     ph, th, dT = d["phi_des"], d["theta_des"], d["delta_T"]
+    if a.state == "lag31":   # 8-step roll/pitch command history: [e(6), theta, q, thc1..8, phi, p, phc1..8, evz1, dT1, dT2, q1, p1]
+        Z = np.zeros((31, T)); Z[:6] = E; Z[6] = d["theta_actual"]; Z[7] = d["q_actual"]; Z[16] = d["phi_actual"]; Z[17] = d["p_actual"]
+        for i in range(1, 9): Z[7 + i, i:] = th[:-i]; Z[17 + i, i:] = ph[:-i]
+        Z[26, 1:] = E[5, :-1]; Z[27, 1:] = dT[:-1]; Z[28, 2:] = dT[:-2]; Z[29, 1:] = d["q_actual"][:-1]; Z[30, 1:] = d["p_actual"][:-1]
+        return Z
     n = 19 if a.state == "lag19" else 21
     Z = np.zeros((n, T)); Z[:6] = E
     Z[6] = d["theta_actual"]; Z[7] = d["q_actual"]; Z[8, 1:] = th[:-1]; Z[9, 2:] = th[:-2]; Z[10, 3:] = th[:-3]
@@ -46,7 +51,7 @@ def load_pairs(path):
     same = np.ones(T - 1, bool)
     for c in ("x_ref", "y_ref", "vx_ref", "vy_ref", "vz_ref"): same &= np.abs(np.diff(d[c])) < 1e-9
     if not np.any(np.abs(d["vz_ref"]) > 1e-12): same &= np.abs(np.diff(d["z_ref"])) < 1e-9
-    lag = 0 if a.state == "e6" else 3
+    lag = 0 if a.state == "e6" else (8 if a.state == "lag31" else 3)
     j = np.arange(lag + 1, T - 1); ok = np.ones(len(j), bool)
     for m_ in range(lag + 1): ok &= same[j - m_]
     if 'control_thrust' in d.dtype.names:
@@ -167,7 +172,7 @@ print("Recovered Q0_hat (full PSD), physical block:\n", Q0_hat[:6, :6])
 print(f"augmented block ||Q0[6:,6:]|| = {np.linalg.norm(Q0_hat[6:, 6:]):.2e}   cross ||Q0[:6,6:]|| = {np.linalg.norm(Q0_hat[:6, 6:]):.2e}")
 print("diag(Q0_hat)[ex ey ez evx evy evz] =", np.diag(Q0_hat)[:6], "  (design 8 8 12 1.2 1.2 10)")
 tr = json.load(open(a.truth)) if a.truth else None
-Kkey = next((key for key in ("K21", "K19", "K9", "K6", "K") if tr and key in tr and np.array(tr[key][0]).shape == (3, n)), None)
+Kkey = next((key for key in ("K31", "K21", "K19", "K9", "K6", "K") if tr and key in tr and np.array(tr[key][0]).shape == (3, n)), None)
 print("\nTask-wise lambdas:")
 for k in range(K_tasks):
     t = f"true=[{tr['lambda1'][k]:7.3f},{tr['lambda2'][k]:7.3f}],  " if tr else ""

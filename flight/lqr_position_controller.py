@@ -218,8 +218,8 @@ class LQRPositionController:
         # theta = -pitch (model coords), q/p body rates in rad/s passed in by the
         # flight script through self.meas_pq = (p, q); thc/phc/dT = APPLIED commands.
         self.K19 = None
-        self.k19_th = np.zeros(3)   # theta_c(k-1), theta_c(k-2), theta_c(k-3)
-        self.k19_ph = np.zeros(3)   # phi_c(k-1),   phi_c(k-2),   phi_c(k-3)
+        self.k19_th = np.zeros(8)   # theta_c(k-1), theta_c(k-2), theta_c(k-3)
+        self.k19_ph = np.zeros(8)   # phi_c(k-1),   phi_c(k-2),   phi_c(k-3)
         self.k19_dT = np.zeros(2)   # dT(k-1), dT(k-2)
         self.k19_evz_prev = 0.0     # evz(k-1)
         self.meas_pq = (0.0, 0.0)
@@ -286,11 +286,11 @@ class LQRPositionController:
             p_meas, q_meas = (float(v) for v in self.meas_pq)
             z19 = np.concatenate([
                 error,
-                [theta_meas, q_meas], self.k19_th,
-                [phi_meas, p_meas], self.k19_ph,
+                [theta_meas, q_meas], self.k19_th[:(8 if self.K19.shape[1] == 31 else 3)],
+                [phi_meas, p_meas], self.k19_ph[:(8 if self.K19.shape[1] == 31 else 3)],
                 [self.k19_evz_prev], self.k19_dT,
             ])
-            if self.K19.shape[1] == 21:   # 21-state: previous body rates
+            if self.K19.shape[1] in (21, 31):   # 21-state: previous body rates
                 z19 = np.concatenate([z19, [self.k19_qp_prev[0], self.k19_qp_prev[1]]])
             self.k19_qp_prev = (q_meas, p_meas)
             self.last_z19 = z19.copy()
@@ -365,11 +365,9 @@ class LQRPositionController:
 
         if getattr(self, "K19", None) is not None:
             # delay lines of APPLIED (saturated) commands, model coords (theta = -pitch_cmd)
-            self.k19_th[2] = self.k19_th[1]
-            self.k19_th[1] = self.k19_th[0]
+            self.k19_th[1:] = self.k19_th[:-1].copy()
             self.k19_th[0] = -pitch_cmd
-            self.k19_ph[2] = self.k19_ph[1]
-            self.k19_ph[1] = self.k19_ph[0]
+            self.k19_ph[1:] = self.k19_ph[:-1].copy()
             self.k19_ph[0] = roll_cmd
             self.k19_dT[1] = self.k19_dT[0]
             self.k19_dT[0] = delta_T_cmd

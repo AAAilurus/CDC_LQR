@@ -160,7 +160,7 @@ class GazeboIRLHover21(USCLQRPositionGazebo):
                 hdr = fh.readline().strip().split(",")
             want = ["ex", "ey", "ez", "evx", "evy", "evz", "theta", "q", "thc1", "thc2", "thc3",
                     "phi", "p", "phc1", "phc2", "phc3", "evz1", "dT1", "dT2"]
-            if hdr not in (want, want + ["q1", "p1"]):
+            if hdr not in (want, want + ["q1", "p1"], ["ex", "ey", "ez", "evx", "evy", "evz", "theta", "q"] + [f"thc{i}" for i in range(1, 9)] + ["phi", "p"] + [f"phc{i}" for i in range(1, 9)] + ["evz1", "dT1", "dT2", "q1", "p1"]):
                 raise RuntimeError(f"K19/K21 header {hdr} != {want} (+ q1, p1)")
             K19 = np.loadtxt(args.k19_file, delimiter=",", skiprows=1, ndmin=2)
             if K19.shape != (3, len(hdr)):
